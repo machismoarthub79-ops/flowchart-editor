@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "meta": { "title": "Order approval", "type": "flowchart", "direction": "TB" },
+  "nodes": [
+    { "id": "n1", "label": "Start", "shape": "terminal", "confidence": 0.95 },
+    {
+      "id": "n2",
+      "label": "Receive order",
+      "sublabel": "from web shop",
+      "shape": "io",
+      "confidence": 0.9
+    },
+    { "id": "n3", "label": "Stock available?", "shape": "decision", "confidence": 0.9 },
+    { "id": "n4", "label": "Reserve items", "shape": "step", "confidence": 0.85 },
+    { "id": "n5", "label": "Backorder", "shape": "step", "role": "risk", "confidence": 0.5 },
+    { "id": "n6", "label": "Orders DB", "shape": "store", "role": "store", "confidence": 0.9 },
+    { "id": "n7", "label": "Ship", "shape": "step", "role": "focal", "confidence": 0.9 },
+    { "id": "n8", "label": "Done", "shape": "terminal", "confidence": 0.95 }
+  ],
+  "edges": [
+    { "id": "e1", "source": "n1", "target": "n2" },
+    { "id": "e2", "source": "n2", "target": "n3" },
+    { "id": "e3", "source": "n3", "target": "n4", "label": "YES" },
+    { "id": "e4", "source": "n3", "target": "n5", "label": "NO" },
+    { "id": "e5", "source": "n4", "target": "n6", "style": "dashed", "direction": "both" },
+    { "id": "e6", "source": "n4", "target": "n7" },
+    { "id": "e7", "source": "n5", "target": "n3", "label": "RETRY" },
+    { "id": "e8", "source": "n7", "target": "n8" }
+  ]
+}

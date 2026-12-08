@@ -1,0 +1,245 @@
+{
+  "name": "diagram-from-photo",
+  "displayName": "Diagram From Photo",
+  "description": "Turn AI-made diagram JSON into an editable visual canvas. Export PNG, SVG, PDF.",
+  "version": "0.1.0",
+  "publisher": "diagram-from-photo",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "diagram",
+    "flowchart",
+    "json",
+    "svg",
+    "copilot"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/machismoarthub79-ops/flowchart-editor"
+  },
+  "bugs": {
+    "url": "https://github.com/machismoarthub79-ops/flowchart-editor/issues"
+  },
+  "homepage": "https://github.com/machismoarthub79-ops/flowchart-editor#readme",
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "diagramFromPhoto.editor",
+        "displayName": "Diagram Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.diagram.json"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "*.diagram.json",
+        "url": "./schema/diagram.schema.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "diagramFromPhoto.new",
+        "title": "New Diagram",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.copyPromptShort",
+        "title": "Copy AI Prompt (Short)",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.copyPromptFull",
+        "title": "Copy AI Prompt (Full)",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.importClipboard",
+        "title": "Import From Clipboard",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.createPromptFile",
+        "title": "Create Copilot Prompt File",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.openAsText",
+        "title": "Open As Text",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.relayout",
+        "title": "Re-layout",
+        "category": "Diagram",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "diagramFromPhoto.exportPng",
+        "title": "Export PNG",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.exportSvg",
+        "title": "Export SVG",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.exportPdf",
+        "title": "Export PDF",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.fit",
+        "title": "Fit To Screen",
+        "category": "Diagram"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "diagramFromPhoto.relayout",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor"
+        },
+        {
+          "command": "diagramFromPhoto.exportPng",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor"
+        },
+        {
+          "command": "diagramFromPhoto.exportSvg",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor"
+        },
+        {
+          "command": "diagramFromPhoto.exportPdf",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor"
+        },
+        {
+          "command": "diagramFromPhoto.fit",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "diagramFromPhoto.relayout",
+          "when": "activeCustomEditorId == diagramFromPhoto.editor",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "diagramFromPhoto.openAsText",
+          "when": "resourceFilename =~ /\\.diagram\\.json$/",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "diagramFromPhoto.fit",
+        "key": "ctrl+0",
+        "mac": "cmd+0",
+        "when": "activeCustomEditorId == diagramFromPhoto.editor"
+      }
+    ],
+    "configuration": {
+      "title": "Diagram From Photo",
+      "properties": {
+        "diagramFromPhoto.layoutDirection": {
+          "type": "string",
+          "enum": [
+            "TB",
+            "LR"
+          ],
+          "default": "TB",
+          "description": "Default layout direction when a diagram does not set one."
+        },
+        "diagramFromPhoto.gridSnap": {
+          "type": "boolean",
+          "default": true
+        },
+        "diagramFromPhoto.exportScale": {
+          "type": "number",
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "default": 2
+        },
+        "diagramFromPhoto.exportBackground": {
+          "type": "string",
+          "enum": [
+            "paper",
+            "transparent"
+          ],
+          "default": "paper"
+        },
+        "diagramFromPhoto.pdfPageSize": {
+          "type": "string",
+          "enum": [
+            "A4",
+            "Letter",
+            "fit"
+          ],
+          "default": "fit"
+        },
+        "diagramFromPhoto.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "default": "auto"
+        },
+        "diagramFromPhoto.showConfidenceMarks": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.{ts,mjs}\" esbuild.mjs",
+    "test": "vitest run",
+    "package": "npm run build && vsce package --no-dependencies",
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.{ts,mjs}\" esbuild.mjs",
+    "test:e2e": "node esbuild.mjs --production && node test/e2e/run.mjs",
+    "notices": "node scripts/notices.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "ajv": "^8.17.1",
+    "elkjs": "^0.12.2",
+    "esbuild": "^0.25.0",
+    "jspdf": "^4.2.1",
+    "ovsx": "^0.10.0",
+    "prettier": "^3.3.0",
+    "svg2pdf.js": "^2.9.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
