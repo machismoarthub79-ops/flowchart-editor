@@ -353,3 +353,7 @@ setupInteractions(svg, stage);
 new ResizeObserver(() => saveView()).observe(stage);
 void serialize;
 post({ type: 'ready' });
+
+// test hook: the e2e harness sets __DG_DEBUG to inspect state
+if ((window as unknown as { __DG_DEBUG?: boolean }).__DG_DEBUG)
+  (window as unknown as { __dg: typeof S }).__dg = S;

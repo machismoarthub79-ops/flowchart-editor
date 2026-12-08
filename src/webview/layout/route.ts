@@ -63,7 +63,7 @@ interface Plan {
   B: Box;
   srcSide: Side;
   tgtSide: Side;
-  kind: 'fwd' | 'back' | 'side' | 'self';
+  kind: 'fwd' | 'back' | 'side' | 'self' | 'L';
   t1: number;
   t2: number;
 }
@@ -127,6 +127,52 @@ export function routeAll(
       tgtSide = 'top';
     }
     plans.push({ id: e.id, src, tgt, A, B, srcSide, tgtSide, kind, t1: 0.5, t2: 0.5 });
+  }
+
+  // ---- diamonds: leave/enter through different corners instead of crowding one
+  const use = new Map<string, number>();
+  const bump = (id: string, side: Side) =>
+    use.set(`${id}|${side}`, (use.get(`${id}|${side}`) ?? 0) + 1);
+  const used = (id: string, side: Side) => use.get(`${id}|${side}`) ?? 0;
+  for (const dn of d.nodes) {
+    if (dn.shape !== 'decision') continue;
+    const outs = plans.filter((q) => q.src.id === dn.id && (q.kind === 'fwd' || q.kind === 'side'));
+    if (outs.length < 2) continue;
+    const A = outs[0].A;
+    const cx = A.x + A.w / 2;
+    const tc = (q: Plan) => q.B.x + q.B.w / 2;
+    outs.sort((a, b) => Math.abs(tc(a) - cx) - Math.abs(tc(b) - cx));
+    const [main, ...rest] = outs;
+    main.srcSide = 'bottom';
+    main.tgtSide = 'top';
+    main.kind = 'fwd';
+    const left = rest.filter((q) => tc(q) < cx);
+    const right = rest.filter((q) => tc(q) >= cx);
+    for (const [list, side] of [
+      [left, 'left'],
+      [right, 'right'],
+    ] as const) {
+      for (const q of list) {
+        q.srcSide = side;
+        q.tgtSide = 'top';
+        q.kind = 'L';
+      }
+    }
+  }
+  for (const q of plans) {
+    if (q.kind === 'fwd' || q.kind === 'side' || q.kind === 'L') {
+      bump(q.src.id, q.srcSide);
+      bump(q.tgt.id, q.tgtSide);
+    }
+  }
+  for (const q of plans) {
+    if (q.kind !== 'back') continue;
+    const pick = (id: string, opts: Side[]) =>
+      opts.reduce((best, o) => (used(id, o) < used(id, best) ? o : best), opts[0]);
+    if (q.tgt.shape === 'decision') q.tgtSide = pick(q.tgt.id, ['top', 'right', 'left']);
+    if (q.src.shape === 'decision') q.srcSide = pick(q.src.id, ['right', 'left']);
+    bump(q.src.id, q.srcSide);
+    bump(q.tgt.id, q.tgtSide);
   }
 
   // ---- port allocation: spread edges on a side, ordered by where they go
@@ -267,11 +313,14 @@ export function routeAll(
       for (let s = 8; s <= 96; s += 8)
         for (const c of [midX - s, midX + s])
           candidates.push(simplify([p1, { x: c, y: p1.y }, { x: c, y: p2.y }, p2]));
-    } else if (p.kind === 'back') {
+    } else if (p.kind === 'L') {
+      const ok1 = p.srcSide === 'right' ? p2.x > p1.x + 8 : p2.x < p1.x - 8;
+      if (ok1 && p2.y > p1.y + 8) candidates.push([p1, { x: p2.x, y: p1.y }, p2]);
+    } else if (p.kind === 'back' && p.srcSide === 'right' && p.tgtSide === 'right') {
       let x = grid(Math.max(sB.x + sB.w, tB.x + tB.w) + 24 + ln * 12);
       for (let s = 0; s < 6; s++, x += 12)
         candidates.push(simplify([p1, { x, y: p1.y }, { x, y: p2.y }, p2]));
-    } else {
+    } else if (p.kind === 'self') {
       const cx = grid(sB.x + sB.w + 24 + ln * 12);
       candidates.push([
         p1,
@@ -286,7 +335,9 @@ export function routeAll(
       // nothing simple works: search the grid for any orthogonal path that avoids every box
       pts = searchPath(p, sB, tB, p1, p2, obstacles, placed);
     }
-    pts ??= candidates[0];
+    pts ??=
+      candidates[0] ??
+      simplify([p1, { x: p1.x, y: (p1.y + p2.y) / 2 }, { x: p2.x, y: (p1.y + p2.y) / 2 }, p2]);
     for (let i = 0; i < pts.length - 1; i++) placed.push({ a: pts[i], b: pts[i + 1] });
 
     // label spot: next to the target when that segment is long enough, else the longest one
@@ -379,10 +430,12 @@ function searchPath(
   fill(sB, 4, blocked);
   fill(tB, 4, blocked);
   for (const s of placed) {
-    const ax = Math.round((Math.min(s.a.x, s.b.x) - x1) / STEP),
-      bx = Math.round((Math.max(s.a.x, s.b.x) - x1) / STEP);
-    const ay = Math.round((Math.min(s.a.y, s.b.y) - y1) / STEP),
-      by = Math.round((Math.max(s.a.y, s.b.y) - y1) / STEP);
+    // mark the segment and a 2-cell (8px) band around it so new arrows keep >= 12px away
+    const vert = s.a.x === s.b.x;
+    const ax = Math.round((Math.min(s.a.x, s.b.x) - x1) / STEP) - (vert ? 2 : 0),
+      bx = Math.round((Math.max(s.a.x, s.b.x) - x1) / STEP) + (vert ? 2 : 0);
+    const ay = Math.round((Math.min(s.a.y, s.b.y) - y1) / STEP) - (vert ? 0 : 2),
+      by = Math.round((Math.max(s.a.y, s.b.y) - y1) / STEP) + (vert ? 0 : 2);
     for (let yy = Math.max(0, ay); yy <= Math.min(H - 1, by); yy++)
       for (let xx = Math.max(0, ax); xx <= Math.min(W - 1, bx); xx++) used[yy * W + xx] = 1;
   }
@@ -400,14 +453,14 @@ function searchPath(
       if (hor)
         port = portPoint(n, b, side, Math.min(0.9, Math.max(0.1, (grid(port.x) - b.x) / b.w)));
       else port = portPoint(n, b, side, Math.min(0.9, Math.max(0.1, (grid(port.y) - b.y) / b.h)));
-      const d = DIRS[OUT[side]];
-      const cx = gx(port.x + d.x * 12),
-        cy = gy(port.y + d.y * 12);
+      // step out from the bounding box (a diamond's boundary point can sit inside it)
+      const cx = gx(side === 'left' ? b.x - 12 : side === 'right' ? b.x + b.w + 12 : port.x);
+      const cy = gy(side === 'top' ? b.y - 12 : side === 'bottom' ? b.y + b.h + 12 : port.y);
       out.push({
         port,
         cell: { x: cx, y: cy },
         dir: OUT[side],
-        pen: side === plannedSide ? 0 : 30,
+        pen: side === plannedSide ? 0 : 600,
       });
     }
     return out;
@@ -468,18 +521,23 @@ function searchPath(
     push(s.pen, st);
   }
   let found = -1;
+  const finish = new Map<number, number>(); // pseudo-state -> real state it finishes from
   while (heap.length) {
     const [, st] = pop();
+    if (st >= N) {
+      found = finish.get(st)!; // cheapest total including the side penalty
+      break;
+    }
     const cellIdx = st >> 2;
     const dir = st & 3;
     const cx = cellIdx % W,
       cy = (cellIdx / W) | 0;
     const g = goalAt.get(cellIdx);
-    if (g && dir !== g.dir /* arriving while moving outward would be a U-turn */) {
-      // entering the goal cell then turning into the port needs travel direction opposite to its outward dir, or a bend (cost below)
-      found = st;
-      dist[st] += g.pen;
-      break;
+    // arriving while moving outward would be a U-turn
+    if (g && dir !== g.dir) {
+      const ps = N + finish.size;
+      finish.set(ps, st);
+      push(dist[st] + g.pen, ps);
     }
     for (let nd = 0; nd < 4; nd++) {
       if (nd === (dir + 2) % 4) continue;
@@ -488,7 +546,7 @@ function searchPath(
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const ci = ny * W + nx;
       if (blocked[ci]) continue;
-      const cost = dist[st] + 1 + (nd !== dir ? 6 : 0) + (used[ci] ? 3 : 0);
+      const cost = dist[st] + 1 + (nd !== dir ? 6 : 0) + (used[ci] ? 8 : 0);
       const ns = ci * 4 + nd;
       if (cost < dist[ns]) {
         dist[ns] = cost;
