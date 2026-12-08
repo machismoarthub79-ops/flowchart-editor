@@ -1,6 +1,7 @@
 import { analyze } from '../../model/analyze';
 import { ROLES, SHAPES } from '../../model/types';
 import type { Role, Shape } from '../../model/types';
+import { findCrossings } from '../layout/crossings';
 import { S, commit } from '../state';
 import { applyFix, reverseSelectedEdges, setEdgeProps, setNodeProps } from './actions';
 import { hooks } from '../state';
@@ -208,6 +209,7 @@ export function renderPanel(root: HTMLElement): void {
     ['End points', a.ends.map(label).join(', ') || '—'],
     ['Orphans', a.orphans.map(label).join(', ') || '—'],
     ['Loops', a.hasLoop ? 'yes' : 'no'],
+    ['Crossings', String(findCrossings(S.routes).length)],
     ['Busiest', a.busiest.map((b) => `${b.label} (${b.degree})`).join(', ') || '—'],
     ['Highlight suggestion', a.suggestedHighlight ? label(a.suggestedHighlight) : '—'],
   ];

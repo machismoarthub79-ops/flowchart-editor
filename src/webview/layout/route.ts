@@ -167,10 +167,16 @@ export function routeAll(
   }
   for (const q of plans) {
     if (q.kind !== 'back') continue;
-    const pick = (id: string, opts: Side[]) =>
-      opts.reduce((best, o) => (used(id, o) < used(id, best) ? o : best), opts[0]);
-    if (q.tgt.shape === 'decision') q.tgtSide = pick(q.tgt.id, ['top', 'right', 'left']);
-    if (q.src.shape === 'decision') q.srcSide = pick(q.src.id, ['right', 'left']);
+    // prefer a free corner on the side the arrow comes from (no need to cross other arrows)
+    const pick = (id: string, opts: Side[], from: Box, node: Box) => {
+      const fx = from.x + from.w / 2,
+        nx = node.x + node.w / 2;
+      const cost = (o: Side) =>
+        used(id, o) + (o === 'top' ? 1 : (o === 'right') === fx > nx ? 0 : 1.5);
+      return opts.reduce((best, o) => (cost(o) < cost(best) ? o : best), opts[0]);
+    };
+    if (q.tgt.shape === 'decision') q.tgtSide = pick(q.tgt.id, ['right', 'top', 'left'], q.A, q.B);
+    if (q.src.shape === 'decision') q.srcSide = pick(q.src.id, ['right', 'left'], q.B, q.A);
     bump(q.src.id, q.srcSide);
     bump(q.tgt.id, q.tgtSide);
   }
@@ -442,7 +448,7 @@ function searchPath(
   const gx = (v: number) => Math.round((v - x1) / STEP);
   const gy = (v: number) => Math.round((v - y1) / STEP);
   // all four sides of both nodes are possible ends; the planned side is cheapest
-  const ends = (n: Plan['src'], b: Box, plannedSide: Side, planned: P) => {
+  const ends = (n: Plan['src'], b: Box, plannedSide: Side, planned: P, isStart: boolean) => {
     const out: { port: P; cell: { x: number; y: number }; dir: number; pen: number }[] = [];
     for (const side of ['top', 'right', 'bottom', 'left'] as Side[]) {
       const hor = side === 'top' || side === 'bottom';
@@ -460,13 +466,14 @@ function searchPath(
         port,
         cell: { x: cx, y: cy },
         dir: OUT[side],
-        pen: side === plannedSide ? 0 : 600,
+        // the target side is strict; the start side may change when the planned one is boxed in
+        pen: side === plannedSide ? 0 : isStart ? 12 : 600,
       });
     }
     return out;
   };
-  const starts = ends(p.src, sB, p.srcSide, p1);
-  const goals = ends(p.tgt, tB, p.tgtSide, p2);
+  const starts = ends(p.src, sB, p.srcSide, p1, true);
+  const goals = ends(p.tgt, tB, p.tgtSide, p2, false);
   const goalAt = new Map<number, (typeof goals)[number]>();
   for (const g of goals)
     if (g.cell.x >= 0 && g.cell.y >= 0 && g.cell.x < W && g.cell.y < H)
@@ -546,7 +553,7 @@ function searchPath(
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const ci = ny * W + nx;
       if (blocked[ci]) continue;
-      const cost = dist[st] + 1 + (nd !== dir ? 6 : 0) + (used[ci] ? 8 : 0);
+      const cost = dist[st] + 1 + (nd !== dir ? 6 : 0) + (used[ci] ? 12 : 0);
       const ns = ci * 4 + nd;
       if (cost < dist[ns]) {
         dist[ns] = cost;

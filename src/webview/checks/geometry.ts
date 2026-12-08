@@ -3,6 +3,7 @@ import type { Box, Diagram } from '../../model/types';
 import { analyze } from '../../model/analyze';
 import { measure } from '../layout/layout';
 import { EDGE_LABEL_FONT } from '../render/svg';
+import { findCrossings } from '../layout/crossings';
 import { segHitsBox } from '../layout/route';
 import type { P, Route } from '../layout/route';
 
@@ -207,6 +208,32 @@ export function runChecks(
         message: `Arrows '${name(E(s.e).source)}' → '${name(E(s.e).target)}' and '${name(E(t.e).source)}' → '${name(E(t.e).target)}' run ${dist <= 4 ? 'on top of each other' : `only ${Math.round(dist)}px apart`} — re-layout to separate them.`,
       });
     }
+  }
+  // (13) crossing arrows ("jumping lines"): hops are drawn where there is room
+  const crossings = findCrossings(routes);
+  const arrow = (id: string) => {
+    const e = d.edges.find((x) => x.id === id);
+    return e ? `'${name(e.source)}' → '${name(e.target)}'` : id;
+  };
+  if (crossings.length) {
+    const refs = [...new Set(crossings.flatMap((c) => [c.hopper, c.over]))];
+    out.push({
+      id: 'crossings',
+      severity: 'info',
+      refs,
+      message: `${crossings.length} arrow crossing${crossings.length === 1 ? '' : 's'} (${crossings.filter((c) => c.drawn).length} drawn as hops): ${crossings
+        .slice(0, 3)
+        .map((c) => `${arrow(c.hopper)} jumps over ${arrow(c.over)}`)
+        .join('; ')}${crossings.length > 3 ? '; …' : ''}.`,
+    });
+  }
+  for (const c of crossings.filter((c) => !c.drawn)) {
+    out.push({
+      id: 'crossing-no-hop',
+      severity: 'warning',
+      refs: [c.hopper, c.over],
+      message: `${arrow(c.hopper)} crosses ${arrow(c.over)} too close to a corner or another hop to draw a jump — move one of the nodes.`,
+    });
   }
   // (9) off-grid
   const off = d.nodes.filter(

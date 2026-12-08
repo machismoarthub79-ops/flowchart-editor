@@ -60,6 +60,27 @@ for (const f of readdirSync(path.join(here, '../fixtures')).filter((n) =>
     bad++;
     console.log('  EXPORT ERROR', r.message);
   }
+  await page.evaluate(() =>
+    window.postMessage({ type: 'command', command: 'export', kind: 'svg' }, '*'),
+  );
+  await page.waitForFunction(() =>
+    window.__sent.some((m) => m.type === 'exportResult' && m.kind === 'svg'),
+  );
+  const svg = Buffer.from(
+    await page.evaluate(() => window.__sent.find((m) => m.kind === 'svg').base64),
+    'base64',
+  ).toString();
+  const hops = (svg.match(/ A5,5 0 0 [01] /g) ?? []).length;
+  const crossFinding = findings.find((i) => i.id === 'crossings');
+  console.log(
+    `  hops drawn in SVG: ${hops}; crossings finding: ${crossFinding ? crossFinding.message.slice(0, 90) : 'none'}`,
+  );
+  const drawn = Number(/\((\d+) drawn as hops\)/.exec(crossFinding?.message ?? '')?.[1] ?? 0);
+  if (drawn !== hops) {
+    bad++;
+    console.log(`  MISMATCH: ${drawn} crossings reported as hops but ${hops} arcs in SVG`);
+  }
+  writeFileSync(path.join(out, `${name}-export.svg`), svg);
   await page.close();
 }
 await browser.close();
