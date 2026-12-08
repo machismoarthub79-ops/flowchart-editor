@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "meta": { "title": "New product flow", "type": "flowchart", "direction": "LR" },
+  "nodes": [
+    { "id": "n1", "label": "Brainstorming", "shape": "step", "role": "focal", "confidence": 0.97 },
+    { "id": "n2", "label": "Trends", "shape": "step", "role": "input", "confidence": 0.97 },
+    { "id": "n3", "label": "New Product", "shape": "step", "role": "input", "confidence": 0.97 },
+    { "id": "n4", "label": "Research", "shape": "step", "role": "input", "confidence": 0.97 },
+    { "id": "n5", "label": "Prototyping", "shape": "decision", "confidence": 0.95 },
+    { "id": "n6", "label": "Review", "shape": "step", "confidence": 0.97 },
+    { "id": "n7", "label": "Refinement", "shape": "step", "confidence": 0.97 },
+    { "id": "n8", "label": "Quick Design", "shape": "step", "confidence": 0.97 },
+    { "id": "n9", "label": "Design", "shape": "step", "confidence": 0.97 },
+    { "id": "n10", "label": "Implementation", "shape": "step", "confidence": 0.97 },
+    { "id": "n11", "label": "Testing", "shape": "step", "role": "focal", "confidence": 0.97 }
+  ],
+  "edges": [
+    { "id": "e1", "source": "n1", "target": "n3", "confidence": 0.95 },
+    { "id": "e2", "source": "n2", "target": "n3", "confidence": 0.95 },
+    { "id": "e3", "source": "n4", "target": "n3", "confidence": 0.95 },
+    { "id": "e4", "source": "n3", "target": "n5", "confidence": 0.95 },
+    { "id": "e5", "source": "n5", "target": "n6", "label": "NO", "confidence": 0.95 },
+    { "id": "e6", "source": "n6", "target": "n7", "confidence": 0.95 },
+    { "id": "e7", "source": "n7", "target": "n8", "confidence": 0.95 },
+    { "id": "e8", "source": "n8", "target": "n5", "confidence": 0.9 },
+    { "id": "e9", "source": "n5", "target": "n9", "label": "YES", "confidence": 0.95 },
+    { "id": "e10", "source": "n9", "target": "n10", "confidence": 0.95 },
+    { "id": "e11", "source": "n10", "target": "n11", "confidence": 0.95 }
+  ],
+  "notes": [
+    { "action": "guessed", "detail": "Direction set to LR from the main left-to-right spine" }
+  ]
+}

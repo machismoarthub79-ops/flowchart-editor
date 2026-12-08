@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "meta": { "title": "ABCD Credit Union phone menu", "type": "flowchart", "direction": "TB" },
+  "nodes": [
+    {
+      "id": "root",
+      "label": "Welcome to the ABCD Credit Union",
+      "sublabel": "Para espanol, pulse ocho",
+      "shape": "terminal",
+      "role": "focal",
+      "confidence": 0.97
+    },
+    {
+      "id": "a1",
+      "label": "For information about an existing checking, savings, or money market account",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    { "id": "a2", "label": "To open a new account", "shape": "step", "confidence": 0.95 },
+    { "id": "a3", "label": "To report a lost or stolen card", "shape": "step", "confidence": 0.95 },
+    {
+      "id": "a4",
+      "label": "If you know the extension of a person you're trying to reach",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    { "id": "a5", "label": "To hear your options again", "shape": "step", "confidence": 0.9 },
+    {
+      "id": "a0",
+      "label": "To speak to a customer service rep",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    {
+      "id": "b1",
+      "label": "Enter your account number and press #",
+      "shape": "io",
+      "role": "input",
+      "confidence": 0.95
+    },
+    {
+      "id": "c1",
+      "label": "You've entered <account number>. If this is correct press #. If it isn't, enter the correct number and press #",
+      "shape": "step",
+      "confidence": 0.9
+    },
+    { "id": "v", "label": "Valid account?", "shape": "decision", "confidence": 0.95 },
+    {
+      "id": "inv",
+      "label": "The account you entered is not valid. Enter your account number and press # or press 0 for a customer service rep",
+      "shape": "step",
+      "role": "risk",
+      "confidence": 0.9
+    },
+    { "id": "m1", "label": "For your account balance", "shape": "step", "confidence": 0.95 },
+    { "id": "m2", "label": "To transfer funds", "shape": "step", "confidence": 0.95 },
+    { "id": "m3", "label": "To place a stop payment", "shape": "step", "confidence": 0.95 },
+    { "id": "m4", "label": "To make a payment", "shape": "step", "confidence": 0.95 },
+    {
+      "id": "bal",
+      "label": "Your account balance is <account balance>",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    {
+      "id": "n1",
+      "label": "For a new checking, savings, money market or CD account",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    {
+      "id": "n2",
+      "label": "To apply for a new loan or credit card",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    {
+      "id": "x4",
+      "label": "Enter the 4 digit extension of the person you're trying to reach",
+      "shape": "step",
+      "confidence": 0.95
+    },
+    {
+      "id": "dA",
+      "label": "Connect to customer service rep in Dept A",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    },
+    {
+      "id": "dB",
+      "label": "Connect to customer service rep in Dept B",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    },
+    {
+      "id": "dC",
+      "label": "Connect to customer service rep in Dept C",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    },
+    {
+      "id": "dD",
+      "label": "Connect to customer service rep in Dept D",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    },
+    {
+      "id": "dE",
+      "label": "Connect to customer service rep in Dept E",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    },
+    {
+      "id": "ext",
+      "label": "Connect to appropriate extension",
+      "shape": "step",
+      "role": "external",
+      "confidence": 0.95
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "root", "target": "a1", "label": "PRESS 1" },
+    { "id": "e2", "source": "root", "target": "a2", "label": "PRESS 2" },
+    { "id": "e3", "source": "root", "target": "a3", "label": "PRESS 3" },
+    { "id": "e4", "source": "root", "target": "a4", "label": "PRESS 4" },
+    { "id": "e5", "source": "root", "target": "a5", "label": "PRESS 5" },
+    { "id": "e6", "source": "root", "target": "a0", "label": "PRESS 0" },
+    { "id": "e7", "source": "a1", "target": "b1" },
+    { "id": "e8", "source": "b1", "target": "c1", "label": "ACCT NUM + #" },
+    { "id": "e9", "source": "c1", "target": "v", "label": "PRESS #" },
+    { "id": "e10", "source": "v", "target": "m1", "label": "YES" },
+    { "id": "e11", "source": "v", "target": "m2", "label": "YES" },
+    { "id": "e12", "source": "v", "target": "m3", "label": "YES" },
+    { "id": "e13", "source": "v", "target": "m4", "label": "YES" },
+    { "id": "e14", "source": "v", "target": "inv", "label": "NO" },
+    { "id": "e15", "source": "inv", "target": "c1", "label": "ACCT NUM + #" },
+    { "id": "e16", "source": "inv", "target": "dD", "label": "PRESS 0" },
+    { "id": "e17", "source": "m1", "target": "bal", "label": "PRESS 1" },
+    { "id": "e18", "source": "m2", "target": "dE", "label": "PRESS 2" },
+    { "id": "e19", "source": "m3", "target": "dE", "label": "PRESS 3" },
+    { "id": "e20", "source": "m4", "target": "dE", "label": "PRESS 4" },
+    { "id": "e21", "source": "a2", "target": "n1" },
+    { "id": "e22", "source": "a2", "target": "n2" },
+    { "id": "e23", "source": "n1", "target": "dA", "label": "PRESS 1" },
+    { "id": "e24", "source": "n2", "target": "dB", "label": "PRESS 2" },
+    { "id": "e25", "source": "a3", "target": "dC" },
+    { "id": "e26", "source": "a4", "target": "x4" },
+    { "id": "e27", "source": "x4", "target": "ext", "label": "EXTENSION" },
+    { "id": "e28", "source": "a0", "target": "dD" }
+  ],
+  "notes": [
+    {
+      "action": "guessed",
+      "detail": "Button labels (PRESS n) are modelled as edge labels instead of separate boxes"
+    },
+    {
+      "action": "guessed",
+      "detail": "Menu items m1-m4 shown under the valid-account decision as in the photo; the 'YES' label is inferred"
+    },
+    { "action": "skipped", "detail": "PRESS 5 'hear options again' has no visible outgoing arrow" }
+  ]
+}

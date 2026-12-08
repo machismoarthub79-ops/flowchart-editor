@@ -196,6 +196,30 @@ export function routeAll(
   };
 
   const routes = new Map<string, Route>();
+  /** segments of routes placed so far (frame coords) — later edges avoid running on top of them */
+  const placed: { a: P; b: P }[] = [];
+  const conflicts = (pts: P[]): boolean => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i],
+        b = pts[i + 1];
+      const vert = a.x === b.x;
+      for (const o of placed) {
+        if (vert !== (o.a.x === o.b.x)) continue;
+        const dist = vert ? Math.abs(a.x - o.a.x) : Math.abs(a.y - o.a.y);
+        if (dist >= 11.5) continue;
+        const lo = vert
+          ? Math.max(Math.min(a.y, b.y), Math.min(o.a.y, o.b.y))
+          : Math.max(Math.min(a.x, b.x), Math.min(o.a.x, o.b.x));
+        const hi = vert
+          ? Math.min(Math.max(a.y, b.y), Math.max(o.a.y, o.b.y))
+          : Math.min(Math.max(a.x, b.x), Math.max(o.a.x, o.b.x));
+        if (hi - lo > 4) return true;
+      }
+    }
+    return false;
+  };
+  const ok = (pts: P[], obs: Box[]) => !hits(pts, obs) && !conflicts(pts);
+
   for (const p of plans) {
     const sB = fb(boxes.get(p.src.id)!);
     const tB = fb(boxes.get(p.tgt.id)!);
@@ -216,90 +240,72 @@ export function routeAll(
       }
     }
     const obstacles = obstacleFor(p);
-    let pts: P[];
+    let pts: P[] | undefined;
     const ln = lane.get(p.id) ?? 0;
+    const candidates: P[][] = [];
     if (p.kind === 'fwd') {
-      const try1 = (midY: number): P[] =>
-        simplify([p1, { x: p1.x, y: midY }, { x: p2.x, y: midY }, p2]);
       const lo = p1.y + 8,
         hi = p2.y - 8;
       const base = grid((p1.y + p2.y) / 2 - ln * 12);
-      const cands = [base];
-      for (let s = 8; s <= 96; s += 8) cands.push(base - s, base + s);
-      pts = try1(Math.min(Math.max(base, lo), Math.max(lo, hi)));
-      for (const c of cands) {
-        if (c < lo || c > hi) continue;
-        const t = try1(c);
-        if (!hits(t, obstacles)) {
-          pts = t;
-          break;
-        }
-      }
-      if (hits(pts, obstacles)) {
-        // detour around the first blocking box
-        const blocker = obstacles.find((o) => hits(pts, [o]));
-        if (blocker) {
-          const goLeft = Math.abs(p1.x - blocker.x) < Math.abs(p1.x - (blocker.x + blocker.w));
-          const cx = goLeft ? blocker.x - 16 : blocker.x + blocker.w + 16;
-          const alt = simplify([
+      const mids = [base];
+      for (let s = 8; s <= 96; s += 8) mids.push(base - s, base + s);
+      for (const m of mids)
+        if (m >= lo && m <= hi)
+          candidates.push(simplify([p1, { x: p1.x, y: m }, { x: p2.x, y: m }, p2]));
+      if (!candidates.length)
+        candidates.push(
+          simplify([
             p1,
-            { x: p1.x, y: p1.y + 12 },
-            { x: cx, y: p1.y + 12 },
-            { x: cx, y: p2.y - 12 },
-            { x: p2.x, y: p2.y - 12 },
+            { x: p1.x, y: Math.min(Math.max(base, lo), Math.max(lo, hi)) },
+            { x: p2.x, y: Math.min(Math.max(base, lo), Math.max(lo, hi)) },
             p2,
-          ]);
-          if (!hits(alt, obstacles)) pts = alt;
-        }
-      }
+          ]),
+        );
     } else if (p.kind === 'side') {
       const midX = grid((p1.x + p2.x) / 2);
-      pts = simplify([p1, { x: midX, y: p1.y }, { x: midX, y: p2.y }, p2]);
-      if (hits(pts, obstacles)) {
-        for (let s = 8; s <= 96 && hits(pts, obstacles); s += 8) {
-          for (const c of [midX - s, midX + s]) {
-            const t = simplify([p1, { x: c, y: p1.y }, { x: c, y: p2.y }, p2]);
-            if (!hits(t, obstacles)) pts = t;
-          }
-        }
-      }
+      candidates.push(simplify([p1, { x: midX, y: p1.y }, { x: midX, y: p2.y }, p2]));
+      for (let s = 8; s <= 96; s += 8)
+        for (const c of [midX - s, midX + s])
+          candidates.push(simplify([p1, { x: c, y: p1.y }, { x: c, y: p2.y }, p2]));
+    } else if (p.kind === 'back') {
+      let x = grid(Math.max(sB.x + sB.w, tB.x + tB.w) + 24 + ln * 12);
+      for (let s = 0; s < 6; s++, x += 12)
+        candidates.push(simplify([p1, { x, y: p1.y }, { x, y: p2.y }, p2]));
     } else {
-      // back / self: loop out to the right and around
-      const cx = grid(Math.max(sB.x + sB.w, tB.x + tB.w) + 24 + ln * 12);
-      if (p.kind === 'self') {
-        pts = [
-          p1,
-          { x: cx, y: p1.y },
-          { x: cx, y: p1.y - 24 },
-          { x: sB.x + sB.w - 24, y: p1.y - 24 },
-          { x: sB.x + sB.w - 24, y: sB.y },
-        ];
-      } else {
-        let x = cx;
-        pts = simplify([p1, { x, y: p1.y }, { x, y: p2.y }, p2]);
-        for (let s = 0; s < 12; s++) {
-          const blocker = obstacles.find((o) => hits(pts, [o]));
-          if (!blocker) break;
-          x = grid(Math.max(x + 8, blocker.x + blocker.w + 16)); // clear the blocking box
-          pts = simplify([p1, { x, y: p1.y }, { x, y: p2.y }, p2]);
-        }
-      }
+      const cx = grid(sB.x + sB.w + 24 + ln * 12);
+      candidates.push([
+        p1,
+        { x: cx, y: p1.y },
+        { x: cx, y: p1.y - 24 },
+        { x: sB.x + sB.w - 24, y: p1.y - 24 },
+        { x: sB.x + sB.w - 24, y: sB.y },
+      ]);
     }
-    // label spot = longest segment
-    // (a decision's first segment hugs the slanted diamond edge, so prefer a later one)
-    let best = 0,
-      bi = 0;
-    const skipFirst = p.src.shape === 'decision' && pts.length > 2;
-    for (let i = skipFirst ? 1 : 0; i < pts.length - 1; i++) {
+    pts = candidates.find((c) => ok(c, obstacles)) ?? candidates.find((c) => !hits(c, obstacles));
+    if (!pts && p.kind !== 'self') {
+      // nothing simple works: search the grid for any orthogonal path that avoids every box
+      pts = searchPath(p, sB, tB, p1, p2, obstacles, placed);
+    }
+    pts ??= candidates[0];
+    for (let i = 0; i < pts.length - 1; i++) placed.push({ a: pts[i], b: pts[i + 1] });
+
+    // label spot: next to the target when that segment is long enough, else the longest one
+    const n = pts.length - 1;
+    const skipFirst = p.src.shape === 'decision' && n > 1;
+    let bi = -1,
+      best = 0;
+    for (let i = skipFirst ? 1 : 0; i < n; i++) {
       const l = Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y);
       if (l > best) {
         best = l;
         bi = i;
       }
     }
+    const lastLen = Math.abs(pts[n].x - pts[n - 1].x) + Math.abs(pts[n].y - pts[n - 1].y);
+    if (n > 1 && lastLen >= 28) bi = n - 1;
     const a = pts[bi],
       b = pts[bi + 1];
-    const tt = p.src.shape === 'decision' && pts.length === 2 ? 0.65 : 0.5;
+    const tt = p.src.shape === 'decision' && n === 1 ? 0.65 : bi === n - 1 && n > 1 ? 0.45 : 0.5;
     let label: Route['label'] = {
       x: a.x + (b.x - a.x) * tt,
       y: a.y + (b.y - a.y) * tt,
@@ -317,4 +323,192 @@ export function routeAll(
     });
   }
   return routes;
+}
+
+const STEP = 4;
+const DIRS: P[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+];
+const OUT: Record<Side, number> = { top: 0, right: 1, bottom: 2, left: 3 };
+
+/**
+ * Fallback router: A* over a 4px grid (bend penalty, soft penalty for running along
+ * already-placed arrows). May leave/enter by any side. Returns undefined if no path.
+ */
+function searchPath(
+  p: Plan,
+  sB: Box,
+  tB: Box,
+  p1: P,
+  p2: P,
+  obstacles: Box[],
+  placed: { a: P; b: P }[],
+): P[] | undefined {
+  const all = [...obstacles, sB, tB];
+  let x1 = Infinity,
+    y1 = Infinity,
+    x2 = -Infinity,
+    y2 = -Infinity;
+  for (const b of all) {
+    x1 = Math.min(x1, b.x);
+    y1 = Math.min(y1, b.y);
+    x2 = Math.max(x2, b.x + b.w);
+    y2 = Math.max(y2, b.y + b.h);
+  }
+  const M = 56;
+  x1 = Math.floor((x1 - M) / STEP) * STEP;
+  y1 = Math.floor((y1 - M) / STEP) * STEP;
+  const W = Math.ceil((x2 + M - x1) / STEP) + 1;
+  const H = Math.ceil((y2 + M - y1) / STEP) + 1;
+  if (W * H > 400000) return undefined;
+  const blocked = new Uint8Array(W * H);
+  const used = new Uint8Array(W * H);
+  const cellX = (cx: number) => x1 + cx * STEP;
+  const cellY = (cy: number) => y1 + cy * STEP;
+  const fill = (b: Box, pad: number, arr: Uint8Array) => {
+    const ax = Math.max(0, Math.floor((b.x - pad - x1) / STEP) + 1);
+    const bx = Math.min(W - 1, Math.ceil((b.x + b.w + pad - x1) / STEP) - 1);
+    const ay = Math.max(0, Math.floor((b.y - pad - y1) / STEP) + 1);
+    const by = Math.min(H - 1, Math.ceil((b.y + b.h + pad - y1) / STEP) - 1);
+    for (let yy = ay; yy <= by; yy++) for (let xx = ax; xx <= bx; xx++) arr[yy * W + xx] = 1;
+  };
+  for (const o of obstacles) fill(o, 8, blocked);
+  fill(sB, 4, blocked);
+  fill(tB, 4, blocked);
+  for (const s of placed) {
+    const ax = Math.round((Math.min(s.a.x, s.b.x) - x1) / STEP),
+      bx = Math.round((Math.max(s.a.x, s.b.x) - x1) / STEP);
+    const ay = Math.round((Math.min(s.a.y, s.b.y) - y1) / STEP),
+      by = Math.round((Math.max(s.a.y, s.b.y) - y1) / STEP);
+    for (let yy = Math.max(0, ay); yy <= Math.min(H - 1, by); yy++)
+      for (let xx = Math.max(0, ax); xx <= Math.min(W - 1, bx); xx++) used[yy * W + xx] = 1;
+  }
+  const gx = (v: number) => Math.round((v - x1) / STEP);
+  const gy = (v: number) => Math.round((v - y1) / STEP);
+  // all four sides of both nodes are possible ends; the planned side is cheapest
+  const ends = (n: Plan['src'], b: Box, plannedSide: Side, planned: P) => {
+    const out: { port: P; cell: { x: number; y: number }; dir: number; pen: number }[] = [];
+    for (const side of ['top', 'right', 'bottom', 'left'] as Side[]) {
+      const hor = side === 'top' || side === 'bottom';
+      let port: P;
+      if (side === plannedSide) port = planned;
+      else port = portPoint(n, b, side, 0.5);
+      // snap the along-side coordinate to the grid
+      if (hor)
+        port = portPoint(n, b, side, Math.min(0.9, Math.max(0.1, (grid(port.x) - b.x) / b.w)));
+      else port = portPoint(n, b, side, Math.min(0.9, Math.max(0.1, (grid(port.y) - b.y) / b.h)));
+      const d = DIRS[OUT[side]];
+      const cx = gx(port.x + d.x * 12),
+        cy = gy(port.y + d.y * 12);
+      out.push({
+        port,
+        cell: { x: cx, y: cy },
+        dir: OUT[side],
+        pen: side === plannedSide ? 0 : 30,
+      });
+    }
+    return out;
+  };
+  const starts = ends(p.src, sB, p.srcSide, p1);
+  const goals = ends(p.tgt, tB, p.tgtSide, p2);
+  const goalAt = new Map<number, (typeof goals)[number]>();
+  for (const g of goals)
+    if (g.cell.x >= 0 && g.cell.y >= 0 && g.cell.x < W && g.cell.y < H)
+      goalAt.set(g.cell.y * W + g.cell.x, g);
+  // state = cell*4 + travelDir
+  const N = W * H * 4;
+  const dist = new Float32Array(N).fill(Infinity);
+  const prev = new Int32Array(N).fill(-1);
+  const heap: [number, number][] = [];
+  const push = (f: number, st: number) => {
+    heap.push([f, st]);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const q = (i - 1) >> 1;
+      if (heap[q][0] <= heap[i][0]) break;
+      [heap[q], heap[i]] = [heap[i], heap[q]];
+      i = q;
+    }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1,
+          r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  const startOf = new Map<number, (typeof starts)[number]>();
+  for (const s of starts) {
+    if (
+      s.cell.x < 0 ||
+      s.cell.y < 0 ||
+      s.cell.x >= W ||
+      s.cell.y >= H ||
+      blocked[s.cell.y * W + s.cell.x]
+    )
+      continue;
+    const st = (s.cell.y * W + s.cell.x) * 4 + s.dir;
+    dist[st] = s.pen;
+    startOf.set(st, s);
+    push(s.pen, st);
+  }
+  let found = -1;
+  while (heap.length) {
+    const [, st] = pop();
+    const cellIdx = st >> 2;
+    const dir = st & 3;
+    const cx = cellIdx % W,
+      cy = (cellIdx / W) | 0;
+    const g = goalAt.get(cellIdx);
+    if (g && dir !== g.dir /* arriving while moving outward would be a U-turn */) {
+      // entering the goal cell then turning into the port needs travel direction opposite to its outward dir, or a bend (cost below)
+      found = st;
+      dist[st] += g.pen;
+      break;
+    }
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === (dir + 2) % 4) continue;
+      const nx = cx + DIRS[nd].x,
+        ny = cy + DIRS[nd].y;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const ci = ny * W + nx;
+      if (blocked[ci]) continue;
+      const cost = dist[st] + 1 + (nd !== dir ? 6 : 0) + (used[ci] ? 3 : 0);
+      const ns = ci * 4 + nd;
+      if (cost < dist[ns]) {
+        dist[ns] = cost;
+        prev[ns] = st;
+        push(cost + Math.abs(nx - gx(p2.x)) * 0.5 + Math.abs(ny - gy(p2.y)) * 0.5, ns);
+      }
+    }
+  }
+  if (found < 0) return undefined;
+  // rebuild cell path
+  const cells: P[] = [];
+  let cur = found;
+  let first = cur;
+  while (cur >= 0) {
+    first = cur;
+    cells.push({ x: cellX((cur >> 2) % W), y: cellY(((cur >> 2) / W) | 0) });
+    cur = prev[cur];
+  }
+  cells.reverse();
+  const s0 = startOf.get(first)!;
+  const g0 = goalAt.get(found >> 2)!;
+  return simplify([s0.port, ...cells, g0.port]);
 }
