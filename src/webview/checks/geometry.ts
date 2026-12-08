@@ -4,7 +4,7 @@ import { analyze } from '../../model/analyze';
 import { measure } from '../layout/layout';
 import { EDGE_LABEL_FONT } from '../render/svg';
 import { findCrossings } from '../layout/crossings';
-import { segHitsBox } from '../layout/route';
+import { labelCenter, segHitsBox } from '../layout/route';
 import type { P, Route } from '../layout/route';
 
 export type Fix =
@@ -136,8 +136,7 @@ export function runChecks(
     if (e.label && r.label) {
       const lw = measure(e.label, EDGE_LABEL_FONT) + e.label.length + 8,
         lh = 12;
-      const cx = r.label.orientation === 'v' ? r.label.x + 8 + lw / 2 : r.label.x;
-      const cy = r.label.orientation === 'v' ? r.label.y : r.label.y - 8 - lh / 2;
+      const { x: cx, y: cy } = labelCenter(r.label, lw, lh);
       const rect = { x: cx - lw / 2, y: cy - lh / 2, w: lw, h: lh };
       labelRects.push({ id: e.id, r: rect });
       for (const n of real) {

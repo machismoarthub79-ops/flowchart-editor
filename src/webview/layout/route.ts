@@ -12,7 +12,7 @@ export interface Route {
   srcSide: Side;
   tgtSide: Side;
   /** where the label goes: midpoint of the longest segment + its orientation */
-  label?: { x: number; y: number; orientation: 'h' | 'v' };
+  label?: { x: number; y: number; orientation: 'h' | 'v'; side?: 1 | -1 };
 }
 
 const swapP = (p: P): P => ({ x: p.y, y: p.x });
@@ -379,6 +379,7 @@ export function routeAll(
       label,
     });
   }
+  placeLabels(d, boxes, routes);
   return routes;
 }
 
@@ -576,4 +577,96 @@ function searchPath(
   const s0 = startOf.get(first)!;
   const g0 = goalAt.get(found >> 2)!;
   return simplify([s0.port, ...cells, g0.port]);
+}
+
+export const LABEL_H = 12;
+/** Label box width; deliberately a little generous so placement leaves margin. */
+export const estimateLabelW = (text: string): number => text.length * 6.6 + 10;
+
+/** Centre of an edge label's background box. side 1 = right of / above the line, -1 = left of / below. */
+export function labelCenter(l: NonNullable<Route['label']>, lw: number, lh = LABEL_H): P {
+  const side = l.side ?? 1;
+  return l.orientation === 'v'
+    ? { x: l.x + side * (8 + lw / 2), y: l.y }
+    : { x: l.x, y: l.y - side * (8 + lh / 2) };
+}
+
+/**
+ * Pick a spot for every edge label that does not sit on a node, another label or another arrow.
+ * Tries the default spot first, then other positions along every segment on either side.
+ */
+function placeLabels(d: Diagram, boxes: Map<string, Box>, routes: Map<string, Route>): void {
+  const rects: Box[] = [];
+  const nodes = d.nodes.filter((n) => n.shape !== 'group');
+  const overlap = (a: Box, b: Box) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0 &&
+    Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
+  const hitsNode = (r: Box, n: DNode, b: Box): boolean => {
+    if (!overlap(r, b)) return false;
+    if (n.shape !== 'decision') return true;
+    const cx = b.x + b.w / 2,
+      cy = b.y + b.h / 2;
+    const px = Math.min(Math.max(cx, r.x), r.x + r.w);
+    const py = Math.min(Math.max(cy, r.y), r.y + r.h);
+    return Math.abs(px - cx) / (b.w / 2) + Math.abs(py - cy) / (b.h / 2) < 1;
+  };
+  for (const e of d.edges) {
+    const r = routes.get(e.id);
+    if (!e.label || !r?.label) continue;
+    const lw = estimateLabelW(e.label);
+    const cost = (l: NonNullable<Route['label']>): number => {
+      const c = labelCenter(l, lw);
+      const rect = { x: c.x - lw / 2, y: c.y - LABEL_H / 2, w: lw, h: LABEL_H };
+      let k = 0;
+      for (const n of nodes) {
+        const b = boxes.get(n.id);
+        if (b && hitsNode(rect, n, b)) k += 1000;
+      }
+      for (const o of rects) if (overlap(rect, o)) k += 500;
+      for (const [id, other] of routes) {
+        if (id === e.id) continue;
+        for (let i = 0; i < other.points.length - 1; i++) {
+          const a = other.points[i],
+            b = other.points[i + 1];
+          if (
+            Math.max(a.x, b.x) > rect.x - 1 &&
+            Math.min(a.x, b.x) < rect.x + rect.w + 1 &&
+            Math.max(a.y, b.y) > rect.y - 1 &&
+            Math.min(a.y, b.y) < rect.y + rect.h + 1
+          )
+            k += 30;
+        }
+      }
+      return k;
+    };
+    let best = r.label;
+    let bestCost = cost(best);
+    if (bestCost > 0) {
+      search: for (const t of [0.5, 0.35, 0.65, 0.25, 0.75]) {
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const a = r.points[i],
+            b = r.points[i + 1];
+          const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+          if (len < 20) continue;
+          for (const side of [1, -1] as const) {
+            const cand: NonNullable<Route['label']> = {
+              x: a.x + (b.x - a.x) * t,
+              y: a.y + (b.y - a.y) * t,
+              orientation: a.x === b.x ? 'v' : 'h',
+              side,
+            };
+            const k = cost(cand) + (t === 0.5 ? 0 : 1);
+            if (k < bestCost) {
+              best = cand;
+              bestCost = k;
+              if (k === 0) break search;
+            }
+          }
+        }
+      }
+    }
+    r.label = best;
+    const c = labelCenter(best, lw);
+    rects.push({ x: c.x - lw / 2, y: c.y - LABEL_H / 2, w: lw, h: LABEL_H });
+  }
 }

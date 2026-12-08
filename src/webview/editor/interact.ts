@@ -1,4 +1,5 @@
 import type { Box } from '../../model/types';
+import { labelCenter } from '../layout/route';
 import { SVGNS } from '../render/shapes';
 import { S, commit, hooks, saveView } from '../state';
 import {
@@ -123,8 +124,7 @@ export function startEdit(id: string): void {
   } else if (edge) {
     const r = S.routes.get(id);
     if (!r?.label) return;
-    cx = r.label.x + (r.label.orientation === 'v' ? 40 : 0);
-    cy = r.label.y + (r.label.orientation === 'v' ? 0 : -14);
+    ({ x: cx, y: cy } = labelCenter(r.label, 110));
     w = 110;
     value = edge.label ?? '';
   } else return;
