@@ -1,32 +1,11 @@
 import * as vscode from 'vscode';
-import { normalize } from '../model/normalize';
-import { repair } from '../model/repair';
-import { serialize } from '../model/serialize';
-
-export async function importFromText(
-  text: string,
-): Promise<{ ok: true; json: string; changes: string[] } | { ok: false; message: string }> {
-  const r = repair(text);
-  if (!r.ok)
-    return {
-      ok: false,
-      message: `Line ${r.error.line}, column ${r.error.column}: ${r.error.message}. ${r.error.hint}`,
-    };
-  const { diagram, changes } = normalize(r.value);
-  if (diagram.nodes.length === 0)
-    return { ok: false, message: 'No nodes found in the clipboard JSON.' };
-  return {
-    ok: true,
-    json: serialize(diagram),
-    changes: [...r.fixes, ...changes.map((c) => c.detail)],
-  };
-}
+import { importFromText } from '../model/import';
 
 export function registerImport(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     vscode.commands.registerCommand('diagramFromPhoto.importClipboard', async () => {
       const text = await vscode.env.clipboard.readText();
-      const res = await importFromText(text);
+      const res = importFromText(text);
       if (!res.ok) {
         vscode.window.showErrorMessage(`Import failed — ${res.message}`);
         return;
