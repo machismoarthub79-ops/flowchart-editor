@@ -12,7 +12,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx vsce package --no-dependencies
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with: { files: "*.vsix", generate_release_notes: true }
       - name: Publish to VS Code Marketplace
         run: npx vsce publish --no-dependencies ${{ contains(github.ref_name, '-') && '--pre-release' || '' }}
