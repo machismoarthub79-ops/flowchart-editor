@@ -1,6 +1,7 @@
 import type { Box, DEdge, DNode, Diagram } from '../../model/types';
 import { analyze } from '../../model/analyze';
 import { LABEL_FONT, measure, sizeFor } from '../layout/layout';
+import { labelCenter } from '../layout/route';
 import type { P, Route } from '../layout/route';
 import { findCrossings, hopsByEdge } from '../layout/crossings';
 import { roundedPath } from './path';
@@ -304,8 +305,7 @@ export function renderDiagram(svg: SVGSVGElement, v: View, o: RenderOpts): Rende
     if (e.label && r.label) {
       const lw = measure(e.label, EDGE_LABEL_FONT) + e.label.length * 1.0 + 8;
       const lh = 12;
-      const cx = r.label.orientation === 'v' ? r.label.x + 8 + lw / 2 : r.label.x;
-      const cy = r.label.orientation === 'v' ? r.label.y : r.label.y - 8 - lh / 2;
+      const { x: cx, y: cy } = labelCenter(r.label, lw, lh);
       const lg = el('g', { 'data-label-for': e.id }, gLabels);
       const bg = el('rect', { x: cx - lw / 2, y: cy - lh / 2, width: lw, height: lh, rx: 2 }, lg);
       paint(bg, p, { fill: p.paper });

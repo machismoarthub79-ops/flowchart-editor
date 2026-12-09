@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeAll } from '../../src/webview/layout/route';
+import { estimateLabelW, labelCenter, routeAll } from '../../src/webview/layout/route';
 import type { Box, Diagram } from '../../src/model/types';
 
 const box = (x: number, y: number, w = 160, h = 48): Box => ({ x, y, w, h });
@@ -71,5 +71,33 @@ describe('routeAll', () => {
         Math.min(p.y, q.y) < m.y + m.h;
       expect(inside).toBe(false);
     }
+  });
+});
+
+describe('label placement', () => {
+  it('moves an edge label off a node that sits on the default spot', () => {
+    const dd: Diagram = {
+      version: 1,
+      nodes: ['a', 'b', 'm'].map((id) => ({ id, label: id })),
+      edges: [{ id: '1', source: 'a', target: 'b', label: 'PRESS 1' }],
+    };
+    // m sits right where the default label (right of the long vertical, last segment) would go
+    const bx = new Map<string, Box>([
+      ['a', box(0, 0)],
+      ['b', box(0, 300)],
+      ['m', box(90, 200, 160, 40)],
+    ]);
+    const r = routeAll(dd, bx, 'TB').get('1')!;
+    const c = labelCenter(r.label!, estimateLabelW('PRESS 1'));
+    const rect = {
+      x: c.x - estimateLabelW('PRESS 1') / 2,
+      y: c.y - 6,
+      w: estimateLabelW('PRESS 1'),
+      h: 12,
+    };
+    const m = bx.get('m')!;
+    const overlaps =
+      rect.x < m.x + m.w && rect.x + rect.w > m.x && rect.y < m.y + m.h && rect.y + rect.h > m.y;
+    expect(overlaps).toBe(false);
   });
 });
