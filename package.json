@@ -6,7 +6,7 @@
   "publisher": "diagram-from-photo",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Visualization",
@@ -110,6 +110,21 @@
         "command": "diagramFromPhoto.fit",
         "title": "Fit To Screen",
         "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.createFromImage",
+        "title": "Create Diagram From Image (AI)",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.setAnthropicKey",
+        "title": "Set Anthropic API Key",
+        "category": "Diagram"
+      },
+      {
+        "command": "diagramFromPhoto.clearAnthropicKey",
+        "title": "Clear Anthropic API Key",
+        "category": "Diagram"
       }
     ],
     "menus": {
@@ -146,6 +161,11 @@
         {
           "command": "diagramFromPhoto.openAsText",
           "when": "resourceFilename =~ /\\.diagram\\.json$/",
+          "group": "navigation"
+        },
+        {
+          "command": "diagramFromPhoto.createFromImage",
+          "when": "resourceExtname =~ /\\.(png|jpe?g|webp|gif)$/i",
           "group": "navigation"
         }
       ]
@@ -212,6 +232,26 @@
         "diagramFromPhoto.showConfidenceMarks": {
           "type": "boolean",
           "default": true
+        },
+        "diagramFromPhoto.aiProvider": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "copilot",
+            "anthropic"
+          ],
+          "default": "ask",
+          "description": "Which AI reads the image in 'Create Diagram From Image'."
+        },
+        "diagramFromPhoto.anthropicModel": {
+          "type": "string",
+          "default": "claude-sonnet-5-5",
+          "description": "Anthropic model used when the provider is Claude."
+        },
+        "diagramFromPhoto.copilotModelFamily": {
+          "type": "string",
+          "default": "",
+          "description": "Preferred Copilot model family (empty = first model with image support)."
         }
       }
     }
@@ -230,7 +270,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/vscode": "^1.90.0",
+    "@types/vscode": "^1.106.0",
     "@vscode/vsce": "^4.1.1",
     "ajv": "^8.17.1",
     "elkjs": "^0.12.2",
